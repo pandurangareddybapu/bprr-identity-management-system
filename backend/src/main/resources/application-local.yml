@@ -14,3 +14,7 @@ spring:
     events:
       externalization:
         enabled: ${IAM_EVENTS_EXTERNALIZE:false}
+management:
+  tracing:
+    sampling:
+      probability: ${IAM_TRACE_SAMPLING:0.0}

@@ -24,7 +24,8 @@ public final class RealmTemplate {
 
     public static Map<String, Object> tenantRealm(String realm, String displayName, UUID tenantId,
                                                   KeycloakProperties props, boolean selfRegistration,
-                                                  List<String> portalRedirects, List<String> webOrigins) {
+                                                  List<String> portalRedirects, List<String> webOrigins,
+                                                  Map<String, String> smtpServer) {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("realm", realm);
         r.put("displayName", displayName);
@@ -59,7 +60,6 @@ public final class RealmTemplate {
         r.put("webAuthnPolicyUserVerificationRequirement", "preferred");
         r.put("webAuthnPolicyPasswordlessRpEntityName", displayName);
         r.put("webAuthnPolicyPasswordlessUserVerificationRequirement", "required");
-        r.put("webAuthnPolicyPasswordlessResidentKey", "Yes");
         // Tokens and sessions
         r.put("accessTokenLifespan", 300);
         r.put("accessTokenLifespanForImplicitFlow", 0);
@@ -80,6 +80,9 @@ public final class RealmTemplate {
         r.put("supportedLocales", List.of("en"));
         r.put("defaultLocale", "en");
         r.put("attributes", Map.of("bprrTenantId", tenantId.toString()));
+        if (smtpServer != null && !smtpServer.isEmpty()) {
+            r.put("smtpServer", smtpServer);
+        }
         r.put("clients", List.of(portalClient(props, tenantId, portalRedirects, webOrigins),
                 mobileClient(props, tenantId)));
         return r;

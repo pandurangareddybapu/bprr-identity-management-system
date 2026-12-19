@@ -144,6 +144,14 @@ iam:
     portal-base-url: ${IAM_PORTAL_URL:http://localhost:5173}
     connect-timeout: 5s
     read-timeout: 20s
+    smtp:
+      host: ${IAM_KEYCLOAK_SMTP_HOST:${IAM_SMTP_HOST:}}
+      port: ${IAM_KEYCLOAK_SMTP_PORT:${IAM_SMTP_PORT:587}}
+      from: ${IAM_MAIL_FROM:no-reply@bprr.tech}
+      auth: ${IAM_SMTP_AUTH:false}
+      username: ${IAM_SMTP_USERNAME:}
+      password: ${IAM_SMTP_PASSWORD:}
+      starttls: ${IAM_SMTP_STARTTLS:false}
   opa:
     url: ${IAM_OPA_URL:http://localhost:8181}
     decision-path: bprr/authz/decision

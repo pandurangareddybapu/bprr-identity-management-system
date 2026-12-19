@@ -25,6 +25,7 @@ import tech.bprr.iam.identity.IdentityType;
 import tech.bprr.iam.identity.LifecycleStatus;
 import tech.bprr.iam.integration.keycloak.KeycloakAdminClient;
 import tech.bprr.iam.integration.keycloak.KeycloakProperties;
+import tech.bprr.iam.integration.keycloak.KeycloakSmtpProperties;
 import tech.bprr.iam.integration.keycloak.RealmTemplate;
 import tech.bprr.iam.shared.error.ApiException;
 import tech.bprr.iam.shared.tenant.TenantContext;
@@ -51,6 +52,7 @@ public class TenantService {
     private final TenantDomainRepository domains;
     private final KeycloakAdminClient keycloak;
     private final KeycloakProperties kcProps;
+    private final KeycloakSmtpProperties smtp;
     private final AuthorizationBootstrap authorization;
     private final IdentityDirectory identities;
     private final AccountOperations accounts;
@@ -59,13 +61,14 @@ public class TenantService {
     private final TransactionTemplate tx;
 
     TenantService(TenantRepository tenants, TenantDomainRepository domains, KeycloakAdminClient keycloak,
-                  KeycloakProperties kcProps, AuthorizationBootstrap authorization, IdentityDirectory identities,
+                  KeycloakProperties kcProps, KeycloakSmtpProperties smtp, AuthorizationBootstrap authorization, IdentityDirectory identities,
                   AccountOperations accounts, AuditLog audit, TenantRegistryImpl registry,
                   PlatformTransactionManager tm) {
         this.tenants = tenants;
         this.domains = domains;
         this.keycloak = keycloak;
         this.kcProps = kcProps;
+        this.smtp = smtp;
         this.authorization = authorization;
         this.identities = identities;
         this.accounts = accounts;
@@ -122,8 +125,8 @@ public class TenantService {
             if (!keycloak.realmExists(t.getRealm())) {
                 String portal = kcProps.portalBaseUrl() == null ? "https://localhost" : kcProps.portalBaseUrl();
                 keycloak.createRealm(RealmTemplate.tenantRealm(t.getRealm(), t.getName(), t.getId(), kcProps,
-                        t.isSelfRegistration(), List.of(portal + "/auth/callback", portal + "/auth/silent-renew"),
-                        List.of(portal)));
+                        t.isSelfRegistration(), List.of(portal + "/auth/callback", portal + "/auth/silent-renew", portal + "/"),
+                        List.of(portal), smtp.toRealmConfig()));
             }
             TenantContext.runAs(tenantId, () -> tx.executeWithoutResult(s -> {
                 authorization.seedTenant();
