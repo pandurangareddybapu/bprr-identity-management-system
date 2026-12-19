@@ -1,0 +1,11 @@
+target/
+node_modules/
+dist/
+.idea/
+*.iml
+.vscode/
+.env
+*.log
+coverage/
+playwright-report/
+test-results/
