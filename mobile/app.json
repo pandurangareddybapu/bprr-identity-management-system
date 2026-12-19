@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "BPRR Identity",
+    "slug": "bprr-iam-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "tech.bprr.iam",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "tech.bprr.iam",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Use Face ID to unlock BPRR Identity and confirm approvals."
+      }
+    },
+    "android": {
+      "package": "tech.bprr.iam",
+      "allowBackup": false,
+      "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT"]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-local-authentication", { "faceIDPermission": "Use Face ID to unlock BPRR Identity and confirm approvals." }]
+    ],
+    "extra": {
+      "apiBaseUrl": "https://iam.bprr.tech",
+      "clientId": "bprr-mobile",
+      "redirectUri": "tech.bprr.iam:/oauthredirect"
+    }
+  }
+}

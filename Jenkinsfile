@@ -31,6 +31,14 @@ pipeline {
         }
       }
     }
+    stage('Mobile: lint, test, bundle') {
+      agent { docker { image 'node:22' } }
+      steps {
+        dir('mobile') {
+          sh 'npm ci && npm run typecheck && npm run lint && npm test -- --ci --forceExit && npx expo export --platform android --platform ios'
+        }
+      }
+    }
     stage('Dependency and filesystem scan') {
       steps {
         sh 'trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed .'

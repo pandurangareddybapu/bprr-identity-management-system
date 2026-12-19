@@ -14,6 +14,7 @@ integration orchestration.
 | Component | Path | Stack |
 |---|---|---|
 | API (modular monolith, 24 modules) | `backend/` | Java 25, Spring Boot 4.2, Spring Modulith 2.2, Spring Security 7, JPA/Hibernate 7, Flyway, PostgreSQL, Kafka, Valkey, Resilience4j, MapStruct |
+| Mobile app | `mobile/` | Expo SDK 58, React Native 0.88, TypeScript, Expo Router, expo-auth-session (PKCE), SecureStore, LocalAuthentication |
 | Web portal | `web/` | React 19, TypeScript, Vite, MUI, React Router, TanStack Query, Zustand, React Hook Form + Zod, Axios, oidc-client-ts |
 | Policies | `deploy/opa/policies` | Rego (OPA 1.x) with unit tests |
 | Local stack | `deploy/compose` | Docker Compose: PostgreSQL, Keycloak, OPA, OpenBao, Valkey, Kafka, Mailpit |
@@ -57,6 +58,10 @@ opa test deploy/opa/policies -v
 
 ```bash
 cd web && npm ci && npm run lint && npm run typecheck && npx vitest run
+```
+
+```bash
+cd mobile && npm ci && npm run typecheck && npm run lint && npm test
 ```
 
 ```bash

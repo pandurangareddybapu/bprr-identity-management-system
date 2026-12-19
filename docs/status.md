@@ -11,6 +11,9 @@ document to reconcile any differences.
 - Backend: all 24 suggested modules with real integrations (Keycloak Admin REST, OPA, OpenBao Transit, SCIM 2.0,
   LDAP, midPoint REST, SMTP, generic SMS webhook, Kafka externalisation) — no mocks in production code.
 - Web portal: self-service, approver, administrator, developer (application owner) and platform operator views.
+- Mobile app (`mobile/`, Expo SDK 58 / React Native 0.88): PKCE sign-in, keystore-protected refresh token,
+  biometric unlock and approval confirmation, device registration, approvals, reviews, access requests, account.
+  Verified: typecheck, lint, 12 Jest tests, Android and iOS bundles built with Metro/Hermes.
 - Policies: Rego with unit tests. Deployment: Dockerfiles, Compose, Keycloak bootstrap, Helm, Argo CD, Jenkins.
 - Verification performed:
   - 45 backend tests (unit, Spring Modulith boundaries, PostgreSQL integration incl. tenant isolation, approvals,
@@ -22,8 +25,8 @@ document to reconcile any differences.
   - Helm chart lint/render — passing. Docker images were not built here (no Docker daemon); build in CI.
 
 ## Not yet delivered / next steps
-1. **Mobile app (React Native)** — not built in this iteration. The backend is ready for it: `bprr-mobile` public
-   PKCE client in every realm, device registration/trust APIs, approvals and notifications APIs.
+1. Mobile app follow-ups: app icons/splash, push notifications (Expo Notifications + a BPRR push channel), and
+   on-device testing on real iOS/Android hardware (only unit tests and Metro bundling were run here).
 2. Terraform for cloud infrastructure (Kubernetes, managed PostgreSQL, object storage) — not included.
 3. Storybook component catalogue; OWASP ZAP and k6/Gatling stages in the pipeline.
 4. Spring Batch was not needed (bulk operations use per-row transactions with job records); Flowable was not
