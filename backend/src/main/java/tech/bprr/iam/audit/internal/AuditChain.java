@@ -18,19 +18,28 @@ final class AuditChain {
     private AuditChain() {
     }
 
-    static String hash(String prevHash, long sequence, UUID tenantId, Instant occurredAt, UUID actorId,
-                       UUID subjectId, String action, String resourceType, String resourceId, String outcome,
-                       String correlationId, Map<String, Object> details) {
-        String canonical = String.join("|", prevHash, Long.toString(sequence), tenantId.toString(),
-                Long.toString(occurredAt.getEpochSecond()) + "." + (occurredAt.getNano() / 1000),
-                actorId.toString(), subjectId == null ? "" : subjectId.toString(), action, resourceType,
-                resourceId == null ? "" : resourceId, outcome, correlationId, canonicalJson(details));
+    /** Covers every stored column so no field can be altered without breaking the chain. */
+    record Fields(String prevHash, long sequence, UUID tenantId, Instant occurredAt, UUID actorId, String actorType,
+                  UUID subjectId, String action, String resourceType, String resourceId, String outcome, String reason,
+                  String correlationId, String source, String clientIp, String userAgent, Map<String, Object> details) {
+    }
+
+    static String hash(Fields f) {
+        String canonical = String.join("\u001f", f.prevHash(), Long.toString(f.sequence()), f.tenantId().toString(),
+                f.occurredAt().getEpochSecond() + "." + (f.occurredAt().getNano() / 1000), f.actorId().toString(),
+                n(f.actorType()), f.subjectId() == null ? "" : f.subjectId().toString(), f.action(), f.resourceType(),
+                n(f.resourceId()), f.outcome(), n(f.reason()), f.correlationId(), n(f.source()), n(f.clientIp()),
+                n(f.userAgent()), canonicalJson(f.details()));
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static String n(String s) {
+        return s == null ? "\u0000" : s;
     }
 
     @SuppressWarnings("unchecked")

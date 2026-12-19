@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    password: ${IAM_DB_PASSWORD:test}
+  modulith:
+    events:
+      externalization:
+        enabled: false
+  data:
+    redis:
+      url: redis://localhost:6390
+iam:
+  scheduling:
+    enabled: false
+  keycloak:
+    admin-client-secret: test-only-not-a-secret
+  secrets:
+    provider: local
+    local-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+management:
+  server:
+    port: 0
+logging:
+  level:
+    root: WARN
+    tech.bprr: INFO

@@ -20,6 +20,7 @@ import tech.bprr.iam.integration.opa.PolicyEngine;
 import tech.bprr.iam.integration.opa.PolicyEngine.PolicyDecision;
 import tech.bprr.iam.shared.error.ApiException;
 import tech.bprr.iam.shared.security.Actors;
+import tech.bprr.iam.shared.tenant.RiskLevelProvider;
 import tech.bprr.iam.shared.tenant.SubjectAttributesProvider;
 import tech.bprr.iam.shared.tenant.TenantContext;
 
@@ -53,15 +54,18 @@ public class PolicyService {
     private final SubjectAttributesProvider subjectAttributes;
     private final PolicyEngine opa;
     private final AuditLog audit;
+    private final RiskLevelProvider risk;
 
     PolicyService(PolicyDocumentRepository documents, AssignmentService access, IdentityDirectory identities,
-                  SubjectAttributesProvider subjectAttributes, PolicyEngine opa, AuditLog audit) {
+                  SubjectAttributesProvider subjectAttributes, PolicyEngine opa, AuditLog audit,
+                  RiskLevelProvider risk) {
         this.documents = documents;
         this.access = access;
         this.identities = identities;
         this.subjectAttributes = subjectAttributes;
         this.opa = opa;
         this.audit = audit;
+        this.risk = risk;
     }
 
     // ---------------------------------------------------------------- versioned policy documents
@@ -169,6 +173,7 @@ public class PolicyService {
         }
         Map<String, Object> context = new HashMap<>(r.context() == null ? Map.of() : r.context());
         context.putIfAbsent("time", Instant.now().toString());
+        context.put("riskLevel", risk.levelOf(subject.id()));
         Map<String, Object> input = new LinkedHashMap<>();
         input.put("subject", Map.of("id", subject.id().toString(), "type", subject.type().name(), "status",
                 subject.status().name(), "privileged", ea.privileged(), "tenant", TenantContext.require().toString()));

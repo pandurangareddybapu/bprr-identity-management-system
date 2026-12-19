@@ -48,7 +48,13 @@ public class TenantRegistryImpl implements TenantRegistry {
 
     @Override
     public Optional<TenantInfo> find(UUID tenantId) {
-        return Optional.ofNullable(all().get(tenantId));
+        TenantInfo info = all().get(tenantId);
+        if (info == null) {
+            // A miss may be a tenant created after the last refresh (e.g. during onboarding): reload once.
+            evict();
+            info = all().get(tenantId);
+        }
+        return Optional.ofNullable(info);
     }
 
     @Override

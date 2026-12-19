@@ -50,7 +50,8 @@ class SecurityConfig {
                 })
                 .oauth2ResourceServer(o -> o.authenticationManagerResolver(resolver))
                 .addFilterBefore(new TenantContextCleanupFilter(), BearerTokenAuthenticationFilter.class)
-                .addFilterBefore(rateLimit, BearerTokenAuthenticationFilter.class);
+                .addFilterBefore(rateLimit, BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new TenantBindingFilter(), BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 
@@ -65,6 +66,22 @@ class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", c);
         return source;
+    }
+
+    /** Binds the authenticated actor's tenant for the rest of the request (platform operators get none). */
+    static final class TenantBindingFilter extends OncePerRequestFilter {
+        @Override
+        protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                throws ServletException, IOException {
+            tech.bprr.iam.shared.security.Actors.current().ifPresent(actor -> {
+                if (actor.tenantId() != null) {
+                    TenantContext.set(actor.tenantId());
+                } else {
+                    TenantContext.clear();
+                }
+            });
+            chain.doFilter(request, response);
+        }
     }
 
     /** Guarantees no tenant binding leaks between requests on pooled threads. */

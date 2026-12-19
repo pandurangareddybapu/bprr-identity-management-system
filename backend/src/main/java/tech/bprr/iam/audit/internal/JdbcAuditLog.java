@@ -78,8 +78,12 @@ class JdbcAuditLog implements AuditLog {
         if (actor != null && actor.platformOperator()) {
             details.put("platformOperatorSubject", actor.subject());
         }
-        String hash = AuditChain.hash(prevHash, seq, tenantId, now, actorId, entry.subjectId(), entry.action(),
-                entry.resourceType(), entry.resourceId(), entry.outcome().name(), correlationId, details);
+        String source = req == null ? "system" : "api";
+        String ip = req == null ? null : req.clientIp();
+        String ua = req == null ? null : req.userAgent();
+        String hash = AuditChain.hash(new AuditChain.Fields(prevHash, seq, tenantId, now, actorId, actorType,
+                entry.subjectId(), entry.action(), entry.resourceType(), entry.resourceId(), entry.outcome().name(),
+                entry.reason(), correlationId, source, ip, ua, details));
 
         jdbc.update("""
                 INSERT INTO audit.audit_event (id, tenant_id, sequence_no, occurred_at, actor_id, actor_type, subject_id,
@@ -88,7 +92,6 @@ class JdbcAuditLog implements AuditLog {
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?)
                 """, Ids.newId(), tenantId, seq, Timestamp.from(now), actorId, actorType, entry.subjectId(),
                 entry.action(), entry.resourceType(), entry.resourceId(), entry.outcome().name(), entry.reason(),
-                correlationId, req == null ? "system" : "api", req == null ? null : req.clientIp(),
-                req == null ? null : req.userAgent(), Json.write(details), prevHash, hash);
+                correlationId, source, ip, ua, Json.write(details), prevHash, hash);
     }
 }

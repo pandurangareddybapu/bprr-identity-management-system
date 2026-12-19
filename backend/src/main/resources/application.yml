@@ -4,6 +4,9 @@ spring:
   threads:
     virtual:
       enabled: true
+  jackson:
+    deserialization:
+      fail-on-null-for-primitives: false
   datasource:
     url: ${IAM_DB_URL:jdbc:postgresql://localhost:5432/bprr_iam}
     username: ${IAM_DB_USERNAME:bprr_iam}

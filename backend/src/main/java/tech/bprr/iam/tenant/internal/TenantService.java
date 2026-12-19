@@ -107,6 +107,7 @@ public class TenantService {
                     "tenant", t.getId()).detail("slug", slug).detail("kind", c.kind()).build());
             return t;
         });
+        registry.evict();
         return provision(tenant.getId());
     }
 

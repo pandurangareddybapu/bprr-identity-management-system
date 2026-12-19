@@ -172,7 +172,7 @@ public class IdentityService implements IdentityDirectory {
         identity.profile(c.givenName(), c.familyName(), c.displayName(), c.email(), c.phone(), c.locale(),
                 c.timezone());
         identity.setAttributes(c.attributes());
-        identities.save(identity);
+        identities.saveAndFlush(identity); // history and identifiers reference the row via FK
 
         Map<String, String> ids = new LinkedHashMap<>();
         if (identity.getEmail() != null) {

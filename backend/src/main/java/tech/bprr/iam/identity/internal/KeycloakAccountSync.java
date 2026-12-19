@@ -63,6 +63,10 @@ public class KeycloakAccountSync implements tech.bprr.iam.identity.AccountOperat
                 return;
             }
             UserRepresentation current = keycloak.getUser(realm, i.getExternalSubject());
+            if (current == null) {
+                log.info("Keycloak account of identity {} no longer exists", i.getId());
+                return;
+            }
             keycloak.updateUser(realm, i.getExternalSubject(), new UserRepresentation(null, null, i.getEmail(),
                     i.getGivenName(), i.getFamilyName(), current.enabled(),
                     java.util.Objects.equals(current.email(), i.getEmail()) ? current.emailVerified() : Boolean.FALSE,
@@ -84,6 +88,9 @@ public class KeycloakAccountSync implements tech.bprr.iam.identity.AccountOperat
                     return;
                 }
                 throw e;
+            }
+            if (current == null) {
+                return;
             }
             if (!Boolean.valueOf(enabled).equals(current.enabled())) {
                 keycloak.updateUser(realm, i.getExternalSubject(), new UserRepresentation(null, null, null, null, null,

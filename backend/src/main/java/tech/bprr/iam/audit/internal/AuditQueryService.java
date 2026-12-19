@@ -101,10 +101,12 @@ public class AuditQueryService {
             }
             long seq = rs.getLong("sequence_no");
             Map<String, Object> details = Json.read(rs.getString("details"), Map.class);
-            String recomputed = AuditChain.hash(rs.getString("prev_hash"), seq, tenantId,
+            String recomputed = AuditChain.hash(new AuditChain.Fields(rs.getString("prev_hash"), seq, tenantId,
                     rs.getTimestamp("occurred_at").toInstant(), rs.getObject("actor_id", UUID.class),
-                    rs.getObject("subject_id", UUID.class), rs.getString("action"), rs.getString("resource_type"),
-                    rs.getString("resource_id"), rs.getString("outcome"), rs.getString("correlation_id"), details);
+                    rs.getString("actor_type"), rs.getObject("subject_id", UUID.class), rs.getString("action"),
+                    rs.getString("resource_type"), rs.getString("resource_id"), rs.getString("outcome"),
+                    rs.getString("reason"), rs.getString("correlation_id"), rs.getString("source"),
+                    rs.getString("client_ip"), rs.getString("user_agent"), details));
             if (seq != expectedSeq[0]) {
                 broken[0] = seq;
                 msg[0] = "Sequence gap: expected " + expectedSeq[0] + " but found " + seq;
