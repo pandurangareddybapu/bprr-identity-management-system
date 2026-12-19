@@ -1,0 +1,149 @@
+# Local development stack for BPRR IAM. Pin and verify image versions/licences before any other use
+# (see docs/licenses.md). Start: cp .env.example .env && edit && docker compose up -d
+name: bprr-iam
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      IAM_DB_PASSWORD: ${IAM_DB_PASSWORD:?set in .env}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+
+  keycloak:
+    <<: *restart
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.4}
+    command: ["start-dev", "--import-realm", "--http-port=8180", "--features=organization"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: bootstrap-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set in .env}
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+    volumes:
+      - ../keycloak/realms:/opt/keycloak/data/import:ro
+    ports: ["127.0.0.1:8180:8180"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  opa:
+    <<: *restart
+    image: openpolicyagent/opa:${OPA_VERSION:-1.4.2-static}
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "--disable-telemetry", "--log-level=info", "/policies"]
+    volumes:
+      - ../opa/policies:/policies:ro
+    ports: ["127.0.0.1:8181:8181"]
+
+  openbao:
+    <<: *restart
+    image: openbao/openbao:${OPENBAO_VERSION:-2.2.0}
+    command: ["server", "-dev", "-dev-listen-address=0.0.0.0:8200"]
+    environment:
+      BAO_DEV_ROOT_TOKEN_ID: ${OPENBAO_DEV_ROOT_TOKEN:?set in .env}
+    cap_add: [IPC_LOCK]
+    ports: ["127.0.0.1:8200:8200"]
+
+  openbao-init:
+    image: openbao/openbao:${OPENBAO_VERSION:-2.2.0}
+    entrypoint: ["/bin/sh", "/init.sh"]
+    environment:
+      BAO_ADDR: http://openbao:8200
+      BAO_TOKEN: ${OPENBAO_DEV_ROOT_TOKEN}
+    volumes:
+      - ../openbao/init-transit.sh:/init.sh:ro
+    depends_on: [openbao]
+
+  valkey:
+    <<: *restart
+    image: valkey/valkey:${VALKEY_VERSION:-8.1-alpine}
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:6379:6379"]
+
+  kafka:
+    <<: *restart
+    image: apache/kafka:${KAFKA_VERSION:-4.0.0}
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports: ["127.0.0.1:9092:9092"]
+
+  mailpit:
+    <<: *restart
+    image: axllent/mailpit:${MAILPIT_VERSION:-v1.24}
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+
+  iam-api:
+    <<: *restart
+    build: ../../backend
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      IAM_DB_URL: jdbc:postgresql://postgres:5432/bprr_iam
+      IAM_DB_PASSWORD: ${IAM_DB_PASSWORD}
+      IAM_KEYCLOAK_URL: http://keycloak:8180
+      IAM_KEYCLOAK_PUBLIC_URL: http://localhost:8180
+      IAM_KEYCLOAK_ADMIN_CLIENT_SECRET: ${IAM_KEYCLOAK_ADMIN_CLIENT_SECRET:?run deploy/keycloak/bootstrap.sh}
+      IAM_OPA_URL: http://opa:8181
+      IAM_SECRETS_PROVIDER: openbao
+      IAM_OPENBAO_URL: http://openbao:8200
+      IAM_OPENBAO_TOKEN: ${OPENBAO_DEV_ROOT_TOKEN}
+      IAM_VALKEY_URL: redis://valkey:6379
+      IAM_KAFKA_BOOTSTRAP: kafka:9092
+      IAM_EVENTS_EXTERNALIZE: "true"
+      IAM_SMTP_HOST: mailpit
+      IAM_SMTP_PORT: "1025"
+      IAM_PORTAL_URL: http://localhost:5173
+      IAM_ALLOWED_ORIGINS: http://localhost:5173
+      IAM_TRUSTED_PROXIES: "172\\.\\d+\\.\\d+\\.\\d+"
+    ports: ["127.0.0.1:8080:8080", "127.0.0.1:8081:8081"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_started}
+
+  web:
+    <<: *restart
+    build:
+      context: ../../web
+      args:
+        VITE_API_BASE_URL: http://localhost:8080
+    ports: ["127.0.0.1:5173:8080"]
+    depends_on: [iam-api]
+
+  # --- optional observability (docker compose --profile observability up -d)
+  jaeger:
+    profiles: [observability]
+    image: jaegertracing/jaeger:${JAEGER_VERSION:-2.5.0}
+    ports: ["127.0.0.1:16686:16686", "127.0.0.1:4318:4318"]
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:${PROMETHEUS_VERSION:-v3.3.0}
+    volumes: ["../observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana-oss:${GRAFANA_VERSION:-11.6.0}
+    volumes: ["../observability/grafana:/etc/grafana/provisioning:ro"]
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  pgdata:

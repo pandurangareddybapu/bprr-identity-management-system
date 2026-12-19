@@ -174,6 +174,10 @@ public class PolicyService {
         Map<String, Object> context = new HashMap<>(r.context() == null ? Map.of() : r.context());
         context.putIfAbsent("time", Instant.now().toString());
         context.put("riskLevel", risk.levelOf(subject.id()));
+        Actors.current().filter(a -> subject.id().equals(a.identityId())).ifPresent(a -> {
+            context.putIfAbsent("mfa", a.strongAuthentication());
+            tech.bprr.iam.shared.web.RequestMetadata.current().ifPresent(m -> context.putIfAbsent("ip", m.clientIp()));
+        });
         Map<String, Object> input = new LinkedHashMap<>();
         input.put("subject", Map.of("id", subject.id().toString(), "type", subject.type().name(), "status",
                 subject.status().name(), "privileged", ea.privileged(), "tenant", TenantContext.require().toString()));

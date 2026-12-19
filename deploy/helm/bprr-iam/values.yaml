@@ -1,0 +1,60 @@
+image:
+  registry: harbor.bprr.tech
+  api: bprr/iam-api
+  web: bprr/iam-web
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+api:
+  replicas: 3
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {memory: 2Gi}
+  # Non-secret configuration (see backend application.yml for all keys)
+  env:
+    IAM_KEYCLOAK_URL: http://keycloak-http.identity.svc:8080
+    IAM_KEYCLOAK_PUBLIC_URL: https://login.bprr.tech
+    IAM_OPA_URL: http://opa.identity.svc:8181
+    IAM_SECRETS_PROVIDER: openbao
+    IAM_OPENBAO_URL: https://openbao.platform.svc:8200
+    IAM_VALKEY_URL: redis://valkey.platform.svc:6379
+    IAM_KAFKA_BOOTSTRAP: kafka-bootstrap.platform.svc:9092
+    IAM_SMTP_HOST: smtp-relay.platform.svc
+    IAM_SMTP_PORT: "587"
+    IAM_SMTP_STARTTLS: "true"
+    IAM_SMTP_AUTH: "true"
+    IAM_PORTAL_URL: https://iam.bprr.tech
+    IAM_ALLOWED_ORIGINS: https://iam.bprr.tech
+    IAM_TRACE_SAMPLING: "0.1"
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector.observability.svc:4318/v1/traces
+  # Existing Kubernetes secret (created by External Secrets/OpenBao agent) with keys:
+  # IAM_DB_URL, IAM_DB_USERNAME, IAM_DB_PASSWORD, IAM_KEYCLOAK_ADMIN_CLIENT_SECRET, IAM_OPENBAO_TOKEN,
+  # IAM_SMTP_USERNAME, IAM_SMTP_PASSWORD, IAM_SMS_WEBHOOK_URL, IAM_SMS_WEBHOOK_TOKEN
+  existingSecret: bprr-iam-api
+
+web:
+  replicas: 2
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 128Mi}
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+ingress:
+  enabled: true
+  className: nginx
+  host: iam.bprr.tech
+  tlsSecret: iam-bprr-tech-tls
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 21m
+
+networkPolicy:
+  enabled: true
+
+serviceMonitor:
+  enabled: true

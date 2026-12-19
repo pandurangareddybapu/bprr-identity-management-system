@@ -1,0 +1,41 @@
+{{- if .Values.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}-api
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: iam-api}
+  endpoints:
+    - port: management
+      path: /actuator/prometheus
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-alerts
+spec:
+  groups:
+    - name: bprr-iam
+      rules:
+        - alert: BprrIamDown
+          expr: up{job=~".*iam-api.*"} == 0
+          for: 2m
+          labels: {severity: critical}
+          annotations: {summary: "BPRR IAM API instance down"}
+        - alert: BprrIamHighErrorRate
+          expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count[5m])) > 0.02
+          for: 10m
+          labels: {severity: warning}
+          annotations: {summary: "More than 2% of IAM API requests fail"}
+        - alert: BprrProvisioningDeadJobs
+          expr: increase(bprr_provisioning_jobs_total{outcome="dead"}[1h]) > 0
+          labels: {severity: warning}
+          annotations: {summary: "Provisioning jobs moved to the failure queue"}
+        - alert: BprrKeycloakCircuitOpen
+          expr: resilience4j_circuitbreaker_state{name="keycloak",state="open"} == 1
+          for: 1m
+          labels: {severity: critical}
+          annotations: {summary: "Circuit breaker to Keycloak is open"}
+{{- end }}

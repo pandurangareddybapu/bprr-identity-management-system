@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: bprr-iam-api
+    metrics_path: /actuator/prometheus
+    static_configs: [{targets: ["iam-api:8081"]}]
+  - job_name: keycloak
+    metrics_path: /metrics
+    static_configs: [{targets: ["keycloak:9000"]}]
